@@ -1,0 +1,36 @@
+name: Install check
+
+# The bundle's unit tests are still the eZ Platform 2.x suite (eZ\Publish\Core test traits,
+# ezplatform-kernel bootstrap) and cannot run against the 4.6 core, so CI checks what can be
+# checked: the package resolves and installs with the 7x platform, and every PHP file parses.
+
+on:
+  push:
+    branches:
+      - 'master'
+      - '[0-9].[0-9]+'
+  pull_request: ~
+
+jobs:
+  install:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3']
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - run: composer --version
+      - run: composer validate --strict
+
+      - run: composer update --prefer-dist --no-progress
+
+      - run: find bundle lib -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
