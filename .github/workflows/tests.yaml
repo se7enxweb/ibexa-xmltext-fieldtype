@@ -2,7 +2,8 @@ name: Install check
 
 # The bundle's unit tests are still the eZ Platform 2.x suite (eZ\Publish\Core test traits,
 # ezplatform-kernel bootstrap) and cannot run against the 4.6 core, so CI checks what can be
-# checked: the package resolves and installs with the 7x platform, and every PHP file parses.
+# checked: the package resolves and installs with the 7x platform, every PHP file parses, and the
+# settings name stylesheets that exist.
 
 on:
   push:
@@ -34,3 +35,5 @@ jobs:
       - run: composer update --prefer-dist --no-progress
 
       - run: find bundle lib -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Resources
