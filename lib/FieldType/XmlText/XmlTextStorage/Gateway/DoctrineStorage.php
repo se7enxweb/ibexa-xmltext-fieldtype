@@ -8,6 +8,7 @@ namespace eZ\Publish\Core\FieldType\XmlText\XmlTextStorage\Gateway;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\FetchMode;
+use Doctrine\DBAL\ParameterType;
 use DOMDocument;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway as UrlGateway;
@@ -87,6 +88,8 @@ class DoctrineStorage extends Gateway
     public function storeFieldData(VersionInfo $versionInfo, Field $field)
     {
         if ($field->value->data === null) {
+            $this->unlinkUrl($field->id, $versionInfo->versionNo);
+
             return;
         }
 
@@ -129,11 +132,20 @@ class DoctrineStorage extends Gateway
         }
         unset($tags);
 
+        // A version is stored several times while it is edited: links it already has are kept and not added again,
+        // links that are no longer in the text are removed below. A link whose URL is unknown still has its id.
+        $urlLinkSet = [];
+        foreach ($doc->getElementsByTagName('link') as $link) {
+            if ($link->hasAttribute('url_id')) {
+                $urlLinkSet[] = (int)$link->getAttribute('url_id');
+            }
+        }
+
         // If we found some elements, fix them to point to internal ids
         if (!empty($elements)) {
             $linksIds = $this->getUrlIdMap(array_keys($urls));
             $objectRemoteIdMap = $this->getObjectId(array_keys($remoteIds));
-            $urlLinkSet = [];
+            $linkedUrlIds = empty($urls) ? [] : $this->getLinkedUrlIds($field->id, $versionInfo->versionNo);
 
             // Now loop again to insert the right value in "url_id" attribute and fix "object_remote_id"
             /** @var $element \DOMElement */
@@ -148,10 +160,11 @@ class DoctrineStorage extends Gateway
                     if (!isset($linksIds[$url])) {
                         $linksIds[$url] = $this->insertUrl($url);
                     }
-                    if (!isset($urlLinkSet[$url])) {
+                    if (!\in_array((int)$linksIds[$url], $linkedUrlIds, true)) {
                         $this->linkUrl($linksIds[$url], $field->id, $versionInfo->versionNo);
-                        $urlLinkSet[$url] = true;
+                        $linkedUrlIds[] = (int)$linksIds[$url];
                     }
+                    $urlLinkSet[] = (int)$linksIds[$url];
 
                     $element->setAttribute('url_id', $linksIds[$url]);
                     $element->removeAttribute('url');
@@ -165,10 +178,11 @@ class DoctrineStorage extends Gateway
                     if (!isset($linksIds[$url])) {
                         $linksIds[$url] = $this->insertUrl($url);
                     }
-                    if (!isset($urlLinkSet[$url])) {
+                    if (!\in_array((int)$linksIds[$url], $linkedUrlIds, true)) {
                         $this->linkUrl($linksIds[$url], $field->id, $versionInfo->versionNo);
-                        $urlLinkSet[$url] = true;
+                        $linkedUrlIds[] = (int)$linksIds[$url];
                     }
+                    $urlLinkSet[] = (int)$linksIds[$url];
 
                     $element->setAttribute('url_id', $linksIds[$url]);
                     $element->removeAttribute('href');
@@ -187,8 +201,42 @@ class DoctrineStorage extends Gateway
             $field->value->data = $doc->saveXML();
         }
 
+        $this->unlinkUrl($field->id, $versionInfo->versionNo, array_values(array_unique($urlLinkSet)));
+
         // Return true if some elements where changed
         return !empty($elements);
+    }
+
+    /**
+     * Returns the ids of the URLs the field is linked to in the version.
+     *
+     * @param int|string $fieldId
+     * @param int $versionNo
+     *
+     * @return int[]
+     */
+    protected function getLinkedUrlIds($fieldId, $versionNo)
+    {
+        $q = $this->connection->createQueryBuilder();
+        $q->select(
+            $this->connection->quoteIdentifier('url_id')
+        )->from(
+            'ezurl_object_link'
+        )->where(
+            $q->expr()->eq('contentobject_attribute_id', ':field_id')
+        )->andWhere(
+            $q->expr()->eq('contentobject_attribute_version', ':version_no')
+        )->setParameter(
+            'field_id',
+            $fieldId,
+            ParameterType::INTEGER
+        )->setParameter(
+            'version_no',
+            $versionNo,
+            ParameterType::INTEGER
+        );
+
+        return array_map('intval', $q->execute()->fetchAll(FetchMode::COLUMN));
     }
 
     /**

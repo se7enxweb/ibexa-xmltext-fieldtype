@@ -17,6 +17,22 @@ jobs:
     name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
 
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: testdb
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: root
+          POSTGRES_DB: testdb
+        ports: ['5432:5432']
+        options: --health-cmd=pg_isready --health-interval=5s --health-retries=20
+
     strategy:
       fail-fast: false
       matrix:
@@ -37,3 +53,16 @@ jobs:
       - run: find bundle lib -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
       - run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Resources
+
+      - name: Links of a text, on SQLite
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: Links of a text, on MariaDB
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/testdb?serverVersion=mariadb-11.4.0
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
+
+      - name: Links of a text, on PostgreSQL
+        env:
+          DATABASE_URL: pgsql://postgres:root@127.0.0.1:5432/testdb?serverVersion=17
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
