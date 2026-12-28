@@ -201,7 +201,7 @@ class DoctrineStorageTest extends TestCase
     ) {
         $versionInfo = new VersionInfo();
         $field = new Field(['value' => new FieldValue(['data' => $inputXML])]);
-        $doctrineStorage = $this->getPartlyMockedDoctrineStorage(['getUrlIdMap', 'getObjectId', 'insertUrl', 'linkUrl', 'getLinkedUrlIds', 'unlinkUrl']);
+        $doctrineStorage = $this->getPartlyMockedDoctrineStorage(['getUrlIdMap', 'getObjectId', 'insertUrl', 'linkUrl', 'getLinkedUrlIds', 'removeLinks']);
 
         $doctrineStorage->method('getLinkedUrlIds')->willReturn([]);
 
@@ -294,7 +294,7 @@ class DoctrineStorageTest extends TestCase
 
         $versionInfo = new VersionInfo();
         $field = new Field(['value' => new FieldValue(['data' => $inputXML])]);
-        $doctrineStorage = $this->getPartlyMockedDoctrineStorage(['getUrlIdMap', 'getObjectId', 'insertUrl', 'getLinkedUrlIds', 'unlinkUrl']);
+        $doctrineStorage = $this->getPartlyMockedDoctrineStorage(['getUrlIdMap', 'getObjectId', 'insertUrl', 'getLinkedUrlIds', 'removeLinks']);
 
         $doctrineStorage->method('getLinkedUrlIds')->willReturn([]);
 

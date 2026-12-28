@@ -89,6 +89,27 @@ class UrlLinksTest extends TestCase
     }
 
     /**
+     * An enhanced link stored by Exponential has the id of its URL in its own data and no row in ezurl_object_link.
+     */
+    public function testUrlOfAnotherFieldWithoutLinkIsKept(): void
+    {
+        $this->connection->insert('ezurl', ['id' => 14, 'url' => '/shared']);
+        $enhancedLink = ['type' => 'external', 'id' => 14];
+
+        $this->store('<section><paragraph><link url="/shared">a</link></paragraph></section>');
+        self::assertSame([14], $this->getLinks(2));
+
+        $this->store('<section><paragraph>no link</paragraph></section>');
+        self::assertSame([], $this->getLinks(2));
+        self::assertSame('/shared', $this->connection->fetchOne('SELECT url FROM ezurl WHERE id = ?', [$enhancedLink['id']]));
+
+        $this->store('<section><paragraph><link url="/shared">a</link></paragraph></section>');
+        $this->store(null);
+        self::assertSame([], $this->getLinks(2));
+        self::assertSame('/shared', $this->connection->fetchOne('SELECT url FROM ezurl WHERE id = ?', [$enhancedLink['id']]));
+    }
+
+    /**
      * Exponential keeps the id of a URL in the text even when the URL itself is gone.
      */
     public function testLinkToUnknownUrlIsKept(): void

@@ -88,7 +88,7 @@ class DoctrineStorage extends Gateway
     public function storeFieldData(VersionInfo $versionInfo, Field $field)
     {
         if ($field->value->data === null) {
-            $this->unlinkUrl($field->id, $versionInfo->versionNo);
+            $this->removeLinks($field->id, $versionInfo->versionNo, []);
 
             return;
         }
@@ -201,10 +201,47 @@ class DoctrineStorage extends Gateway
             $field->value->data = $doc->saveXML();
         }
 
-        $this->unlinkUrl($field->id, $versionInfo->versionNo, array_values(array_unique($urlLinkSet)));
+        $this->removeLinks($field->id, $versionInfo->versionNo, array_values(array_unique($urlLinkSet)));
 
         // Return true if some elements where changed
         return !empty($elements);
+    }
+
+    /**
+     * Removes the links of the field in the version to all other URLs than the given ones.
+     *
+     * The URLs themselves are kept: in a database shared with Exponential a field can use a URL it has no link to, so
+     * a URL without a link is not known to be unused.
+     *
+     * @param int|string $fieldId
+     * @param int $versionNo
+     * @param int[] $keptUrlIds
+     */
+    protected function removeLinks($fieldId, $versionNo, array $keptUrlIds)
+    {
+        $q = $this->connection->createQueryBuilder();
+        $q->delete(
+            'ezurl_object_link'
+        )->where(
+            $q->expr()->eq('contentobject_attribute_id', ':field_id')
+        )->andWhere(
+            $q->expr()->eq('contentobject_attribute_version', ':version_no')
+        )->setParameter(
+            'field_id',
+            $fieldId,
+            ParameterType::INTEGER
+        )->setParameter(
+            'version_no',
+            $versionNo,
+            ParameterType::INTEGER
+        );
+        if (!empty($keptUrlIds)) {
+            $q->andWhere(
+                $q->expr()->notIn('url_id', ':url_ids')
+            )->setParameter('url_ids', $keptUrlIds, Connection::PARAM_INT_ARRAY);
+        }
+
+        $q->execute();
     }
 
     /**
