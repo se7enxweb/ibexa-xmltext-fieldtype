@@ -54,6 +54,15 @@ jobs:
 
       - run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Resources
 
+      - name: Conversion to rich text
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Converter/CompleteTextTest.php
+
+      - name: Custom tags by their definition
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Converter/CustomTagDefinitionTest.php
+
+      - name: Fields that would lose text
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/bundle/Command/UnchangedFieldTest.php
+
       - name: Links of a text, on SQLite
         run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/Storage
 
